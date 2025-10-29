@@ -1,0 +1,16 @@
+name: ZAP Baseline Scan
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "0 18 * * 1"   # weekly Mon 18:00 UTC (adjust)
+
+jobs:
+  zap:
+    runs-on: ubuntu-latest
+    steps:
+      - name: ZAP Baseline
+        uses: zaproxy/action-baseline@v0.11.0
+        with:
+          target: ${{ secrets.ZAP_TARGET_URL }}   # e.g. https://staging.example.com
+          rules_file_name: '.zap/rules.tsv'
+          cmd_options: '-a'  # include alpha passive scan rules

@@ -1,0 +1,61 @@
+name: CI (Build, Test, Security Scan)
+
+on:
+  push:
+    branches: [ "main" ]
+  pull_request:
+
+jobs:
+  build-test-and-scan:
+    runs-on: ubuntu-latest
+
+    permissions:
+      contents: read
+      security-events: write   # allows uploading SARIF if needed
+
+    steps:
+      - name: Check out
+        uses: actions/checkout@v4
+
+      # ---- Example for Node.js (adjust language/tooling as needed) ----
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Install deps
+        run: npm ci
+
+      - name: Run tests
+        run: npm test --if-present
+
+      # ---- Build container image (optional—only if you have Dockerfile) ----
+      - name: Build image (optional)
+        if: ${{ always() }}
+        run: |
+          docker build -t app:ci .
+
+      # ---- Trivy: scan filesystem (SCA & vuln) ----
+      - name: Trivy FS scan
+        uses: aquasecurity/trivy-action@0.28.0
+        with:
+          scan-type: 'fs'
+          ignore-unfixed: true
+          format: 'table'
+          severity: 'CRITICAL,HIGH'
+          exit-code: '1'   # fail the job if CRITICAL/HIGH found
+          vuln-type: 'os,library'
+          scanners: 'vuln,secret,config'
+          path: '.'
+
+      # ---- Trivy: scan container image (if built above) ----
+      - name: Trivy Image scan (optional)
+        if: ${{ always() }}
+        uses: aquasecurity/trivy-action@0.28.0
+        with:
+          image-ref: 'app:ci'
+          format: 'table'
+          severity: 'CRITICAL,HIGH'
+          exit-code: '1'
+          vuln-type: 'os,library'
+          ignore-unfixed: true
